@@ -1,10 +1,10 @@
 # UML Class Diagram Arrows Explained Visually, with Python Code
 
-*Six arrows, six clear pictures, and simple Python code for each one.*
+*A beginner-friendly guide for developers who still mix up the triangles and diamonds.*
 
-You open a design document at work, or a low-level design question in an interview. There are boxes everywhere. Some arrows are solid, some are dotted. Some have a triangle at the end, others have a diamond.
+You nod when the UML diagram comes up in the meeting. Then you go back to your desk and Google "empty diamond vs filled diamond". Again.
 
-Everyone else seems to understand it. You just nod.
+This blog fixes that with six arrows, six clear pictures and simple Python code.
 
 The good news is that a class diagram has only two things to learn: **boxes** (the classes) and **lines** (how the classes are connected). If you can write a basic Python class, you can learn to read one today.
 
