@@ -1,0 +1,101 @@
+"""Run with: python3 -m unittest"""
+
+import io
+import random
+import unittest
+from collections import OrderedDict
+from contextlib import redirect_stdout
+
+from linked_list import LinkedList
+from lru_cache import LRUCache
+from main import main
+
+
+class LinkedListTests(unittest.TestCase):
+    def setUp(self):
+        self.items = LinkedList()
+        self.a, self.b, self.c = (self.items.add_first(key, "") for key in "ABC")
+
+    def test_newest_is_first(self):
+        self.assertEqual(self.items.keys(), ["C", "B", "A"])
+
+    def test_any_node_can_move_to_first(self):
+        for node, expected in ((self.a, "ACB"), (self.c, "CAB"), (self.c, "CAB")):
+            with self.subTest(key=node.key):
+                self.items.move_to_first(node)
+                self.assertEqual(self.items.keys(), list(expected))
+
+    def test_removing_the_last_node(self):
+        self.assertIs(self.items.remove_last(), self.a)
+        self.assertEqual(self.items.keys(), ["C", "B"])
+
+    def test_empty_list_has_no_last_node(self):
+        with self.assertRaises(ValueError):
+            LinkedList().remove_last()
+
+    def test_node_cannot_be_removed_twice(self):
+        self.items.remove(self.b)
+        with self.assertRaises(ValueError):
+            self.items.remove(self.b)
+
+
+class LRUCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.cache = LRUCache(2)
+        self.cache.put("A", "Apple")
+        self.cache.put("B", "Ball")
+
+    def test_missing_key_gives_none(self):
+        self.assertIsNone(self.cache.get("Z"))
+
+    def test_oldest_item_is_removed_when_full(self):
+        self.cache.put("C", "Cat")
+        self.assertIsNone(self.cache.get("A"))
+        self.assertEqual(self.cache.keys(), ["C", "B"])
+
+    def test_reading_an_item_keeps_it(self):
+        self.assertEqual(self.cache.get("A"), "Apple")
+        self.cache.put("C", "Cat")
+        self.assertEqual(self.cache.keys(), ["C", "A"])
+
+    def test_updating_an_item_keeps_it_and_removes_nothing(self):
+        self.cache.put("A", "Ant")
+        self.assertEqual(self.cache.keys(), ["A", "B"])
+        self.assertEqual(self.cache.get("A"), "Ant")
+
+    def test_cache_with_one_place(self):
+        cache = LRUCache(1)
+        cache.put("A", "Apple")
+        cache.put("B", "Ball")
+        self.assertEqual(cache.keys(), ["B"])
+
+    def test_capacity_must_be_at_least_one(self):
+        for capacity in (0, -1):
+            with self.subTest(capacity=capacity), self.assertRaises(ValueError):
+                LRUCache(capacity)
+
+    def test_matches_a_simple_model_after_many_random_steps(self):
+        picker = random.Random(1)
+        cache, model = LRUCache(3), OrderedDict()
+        for step in range(2000):
+            key = picker.choice("ABCDEF")
+            if picker.random() < 0.5:
+                self.assertEqual(cache.get(key), model.get(key))
+            else:
+                cache.put(key, str(step))
+                model[key] = str(step)
+            if key in model:
+                model.move_to_end(key)
+            if len(model) > 3:
+                model.popitem(last=False)
+            self.assertEqual(cache.keys(), list(reversed(model)))
+
+    def test_demo_runs(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            main()
+        self.assertIn("Order: D, A, C", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
