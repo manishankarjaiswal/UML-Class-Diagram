@@ -21,14 +21,14 @@ class ParkingLot:
     def add_floor(self, sizes: list[Size]) -> None:
         self.floors.append(ParkingFloor(len(self.floors) + 1, sizes))  # Composition
 
-    def find_spot(self, vehicle: Vehicle) -> ParkingSpot:
+    def _find_spot(self, vehicle: Vehicle) -> ParkingSpot:
         spots = [spot for floor in self.floors for spot in floor.spots_for(vehicle)]
         if not spots:
             raise ValueError("No spot is available")
         return min(spots, key=lambda spot: spot.size.value)
 
     def enter(self, vehicle: Vehicle, entry_time: datetime) -> Ticket:
-        spot = self.find_spot(vehicle)
+        spot = self._find_spot(vehicle)
         ticket = Ticket(len(self.tickets) + 1, vehicle, spot, entry_time)  # Composition
         spot.park(vehicle)
         self.tickets.append(ticket)
