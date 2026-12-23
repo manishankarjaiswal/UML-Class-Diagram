@@ -5,19 +5,12 @@ import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta
 
-from parking_lot import (
-    Attendant,
-    Bike,
-    Car,
-    CashPayment,
-    FlatPricing,
-    HourlyPricing,
-    ParkingLot,
-    PaymentMethod,
-    Size,
-    Truck,
-    main,
-)
+from attendant import Attendant
+from main import main
+from parking_lot import ParkingLot
+from payment import CashPayment, PaymentMethod
+from pricing import FlatPricing, HourlyPricing
+from vehicles import Bike, Car, Size, Truck
 
 TEN_AM = datetime(2026, 1, 1, 10, 0)
 

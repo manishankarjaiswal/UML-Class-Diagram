@@ -4,18 +4,14 @@ import io
 import unittest
 from contextlib import redirect_stdout
 
-from ride_sharing import (
-    CashPayment,
-    Driver,
-    Location,
-    NormalPricing,
-    RideService,
-    Rider,
-    SurgePricing,
-    TripStatus,
-    Vehicle,
-    main,
-)
+from location import Location
+from main import main
+from payment import CashPayment
+from people import Driver, Rider
+from pricing import NormalPricing, SurgePricing
+from ride_service import RideService
+from trip import TripStatus
+from vehicle import Vehicle
 
 HOME = Location(0, 0)
 OFFICE = Location(3, 4)

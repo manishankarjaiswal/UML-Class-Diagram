@@ -4,10 +4,32 @@
 
 The [UML guide](../README.md) taught you the six arrows. Here we use **all six** in one small design. For every arrow, we ask the same question: **why this one?**
 
-**In this folder:** read this page first. The full code is in [`parking_lot.py`](parking_lot.py), and small tests are in [`test_parking_lot.py`](test_parking_lot.py). To run it (Python 3.10 or newer):
+**In this folder:** read this page first. Then open the code files in this order:
+
+| File | What is inside |
+|---|---|
+| [`vehicles.py`](vehicles.py) | `Size`, `Vehicle`, `Bike`, `Car`, `Truck` |
+| [`spots.py`](spots.py) | `ParkingSpot`, `ParkingFloor` |
+| [`ticket.py`](ticket.py) | `Receipt`, `Ticket` |
+| [`pricing.py`](pricing.py) | `PricingStrategy`, `HourlyPricing`, `FlatPricing` |
+| [`payment.py`](payment.py) | `PaymentMethod`, `UpiPayment`, `CashPayment` |
+| [`attendant.py`](attendant.py) | `Attendant` |
+| [`parking_lot.py`](parking_lot.py) | `ParkingLot`, the manager that connects everything |
+| [`main.py`](main.py) | A small example you can run |
+| [`test_parking_lot.py`](test_parking_lot.py) | Small tests |
+
+A line like `from vehicles import Car` means "bring `Car` from the file `vehicles.py`".
+
+To run the example, open a terminal in this folder (Python 3.10 or newer):
 
 ```bash
-python3 parking_lot.py
+python3 main.py
+```
+
+To run the tests:
+
+```bash
+python3 -m unittest
 ```
 
 ## What are we building?
@@ -39,20 +61,18 @@ Look for the **nouns** in the story. They usually become classes.
 | the person who helps drivers | `Attendant` |
 | the whole place | `ParkingLot` |
 
-Each step below uses the classes from the steps before it. We need these imports:
-
-```python
-import math
-from abc import ABC, abstractmethod
-from datetime import datetime
-from enum import Enum
-```
+Each step below uses the classes from the steps before it. Each step also has its own file, so you can read one small file at a time.
 
 ## Step 1: The vehicles
 
 ![Bike, Car and Truck inherit from Vehicle](images/01-vehicles.png)
 
+**File: [`vehicles.py`](vehicles.py)**
+
 ```python
+from enum import Enum
+
+
 class Size(Enum):
     SMALL = 1
     MEDIUM = 2
@@ -93,7 +113,12 @@ class Truck(Vehicle):  # Inheritance: Truck is a Vehicle
 
 ![ParkingFloor is composed of ParkingSpots, and ParkingSpot is associated with Vehicle](images/02-spots.png)
 
+**File: [`spots.py`](spots.py)**
+
 ```python
+from vehicles import Size, Vehicle
+
+
 class ParkingSpot:
     def __init__(self, name: str, size: Size) -> None:
         self.name = name
@@ -142,7 +167,16 @@ A spot has only two states:
 
 ![Ticket is associated with Vehicle and ParkingSpot, and is composed of a Receipt](images/03-ticket.png)
 
+**File: [`ticket.py`](ticket.py)**
+
 ```python
+import math
+from datetime import datetime
+
+from spots import ParkingSpot
+from vehicles import Vehicle
+
+
 class Receipt:
     def __init__(self, ticket_id: int, amount: int) -> None:
         self.ticket_id = ticket_id
@@ -184,7 +218,14 @@ First, the fee:
 
 ![ParkingLot is associated with PricingStrategy, which is realized by HourlyPricing and FlatPricing](images/04-pricing.png)
 
+**File: [`pricing.py`](pricing.py)**
+
 ```python
+from abc import ABC, abstractmethod
+
+from vehicles import Size
+
+
 class PricingStrategy(ABC):
     @abstractmethod
     def fee(self, size: Size, hours: int) -> int:
@@ -214,7 +255,12 @@ Next, the payment:
 
 ![ParkingLot depends on PaymentMethod, which is realized by UpiPayment and CashPayment](images/05-payment.png)
 
+**File: [`payment.py`](payment.py)**
+
 ```python
+from abc import ABC, abstractmethod
+
+
 class PaymentMethod(ABC):
     @abstractmethod
     def pay(self, amount: int) -> None:
@@ -243,10 +289,25 @@ Think of `ParkingLot` as the manager. It asks the right classes to do the work.
 
 ![ParkingLot aggregates Attendants and is composed of ParkingFloors and Tickets](images/06-parking-lot.png)
 
+**File: [`attendant.py`](attendant.py)**
+
 ```python
 class Attendant:
     def __init__(self, name: str) -> None:
         self.name = name
+```
+
+**File: [`parking_lot.py`](parking_lot.py)**
+
+```python
+from datetime import datetime
+
+from attendant import Attendant
+from payment import PaymentMethod
+from pricing import PricingStrategy
+from spots import ParkingFloor, ParkingSpot
+from ticket import Receipt, Ticket
+from vehicles import Size, Vehicle
 
 
 class ParkingLot:
@@ -324,7 +385,18 @@ Start from `ParkingLot` at the top and read one line at a time:
 
 A car enters at 10:00 and leaves at 12:30.
 
+**File: [`main.py`](main.py)**
+
 ```python
+from datetime import datetime
+
+from attendant import Attendant
+from parking_lot import ParkingLot
+from payment import UpiPayment
+from pricing import HourlyPricing
+from vehicles import Car, Size
+
+
 def main() -> None:
     lot = ParkingLot(HourlyPricing())
     lot.add_attendant(Attendant("Ravi"))
@@ -355,7 +427,7 @@ Receipt for ticket 1: Rs 120
 Is the spot free again? True
 ```
 
-The car skips `F1-S1` because that spot is small. `F1-S2` means floor 1, spot 2. To charge a flat fee, you change one line: `ParkingLot(FlatPricing())`.
+The car skips `F1-S1` because that spot is small. `F1-S2` means floor 1, spot 2. To charge a flat fee, you change two lines in `main.py`: import `FlatPricing` instead of `HourlyPricing`, and write `ParkingLot(FlatPricing())`.
 
 ## Three things to say in an interview
 
@@ -365,8 +437,8 @@ The car skips `F1-S1` because that spot is small. `F1-S2` means floor 1, spot 2.
 
 ## Practice time
 
-1. Add a `CardPayment` class. Did you have to change `ParkingLot`? You should not.
-2. Add a `WeekendPricing` class that charges double the hourly fee.
+1. Add a `CardPayment` class in `payment.py`. Did you have to change `ParkingLot`? You should not.
+2. Add a `WeekendPricing` class in `pricing.py` that charges double the hourly fee.
 3. Right now, the same car can enter twice without leaving. Where would you stop it?
 4. Which arrow fits: a spot has an electric charger that is built into it and removed along with it?
 

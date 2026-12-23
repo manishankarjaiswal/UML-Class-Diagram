@@ -4,10 +4,32 @@
 
 The [UML guide](../README.md) taught you the six arrows. Here we use **all six** in one small design. For every arrow, we ask the same question: **why this one?**
 
-**In this folder:** read this page first. The full code is in [`ride_sharing.py`](ride_sharing.py), and small tests are in [`test_ride_sharing.py`](test_ride_sharing.py). To run the app (Python 3.10 or newer):
+**In this folder:** read this page first. Then open the code files in this order:
+
+| File | What is inside |
+|---|---|
+| [`location.py`](location.py) | `Location` |
+| [`vehicle.py`](vehicle.py) | `Vehicle` |
+| [`people.py`](people.py) | `User`, `Rider`, `Driver` |
+| [`payment.py`](payment.py) | `PaymentMethod`, `UpiPayment`, `CashPayment` |
+| [`trip.py`](trip.py) | `TripStatus`, `Receipt`, `Trip` |
+| [`pricing.py`](pricing.py) | `PricingStrategy`, `NormalPricing`, `SurgePricing` |
+| [`ride_service.py`](ride_service.py) | `RideService`, the front desk that connects everything |
+| [`main.py`](main.py) | A small example you can run |
+| [`test_ride_sharing.py`](test_ride_sharing.py) | Small tests |
+
+A line like `from vehicle import Vehicle` means "bring `Vehicle` from the file `vehicle.py`".
+
+To run the example, open a terminal in this folder (Python 3.10 or newer):
 
 ```bash
-python3 ride_sharing.py
+python3 main.py
+```
+
+To run the tests:
+
+```bash
+python3 -m unittest
 ```
 
 ## What are we building?
@@ -41,19 +63,43 @@ Look for the **nouns** in the story. They usually become classes.
 
 In the UML guide, a `Rider` was a delivery person. Here, a `Rider` is the **passenger**.
 
-Each step below uses the classes from the steps before it. We need these imports:
-
-```python
-import math
-from abc import ABC, abstractmethod
-from enum import Enum
-```
+Each step below uses the classes from the steps before it. The code for each step is in its own small files, so you can read a little at a time.
 
 ## Step 1: The people
 
 ![Rider and Driver inherit from User, and Driver is associated with Vehicle](images/01-people.png)
 
+**File: [`location.py`](location.py)**
+
 ```python
+import math
+
+
+class Location:
+    def __init__(self, x: float, y: float) -> None:
+        self.x = x
+        self.y = y
+
+    def distance_to(self, other: "Location") -> float:
+        return math.hypot(self.x - other.x, self.y - other.y)
+```
+
+**File: [`vehicle.py`](vehicle.py)**
+
+```python
+class Vehicle:
+    def __init__(self, number: str, model: str) -> None:
+        self.number = number
+        self.model = model
+```
+
+**File: [`people.py`](people.py)**
+
+```python
+from location import Location
+from vehicle import Vehicle
+
+
 class User:
     def __init__(self, name: str, phone: str) -> None:
         self.name = name
@@ -65,21 +111,6 @@ class User:
 
 class Rider(User):  # Inheritance: Rider is a User
     pass
-
-
-class Vehicle:
-    def __init__(self, number: str, model: str) -> None:
-        self.number = number
-        self.model = model
-
-
-class Location:
-    def __init__(self, x: float, y: float) -> None:
-        self.x = x
-        self.y = y
-
-    def distance_to(self, other: "Location") -> float:
-        return math.hypot(self.x - other.x, self.y - other.y)
 
 
 class Driver(User):  # Inheritance: Driver is a User
@@ -103,7 +134,12 @@ class Driver(User):  # Inheritance: Driver is a User
 
 ![Trip depends on PaymentMethod, which is realized by UpiPayment and CashPayment](images/03-payment.png)
 
+**File: [`payment.py`](payment.py)**
+
 ```python
+from abc import ABC, abstractmethod
+
+
 class PaymentMethod(ABC):
     @abstractmethod
     def pay(self, amount: float) -> None:
@@ -137,7 +173,16 @@ And here is how it connects to other classes:
 
 ![Trip is associated with Rider and Driver, and is composed of a Receipt](images/02-trip.png)
 
+**File: [`trip.py`](trip.py)**
+
 ```python
+from enum import Enum
+
+from location import Location
+from payment import PaymentMethod
+from people import Driver, Rider
+
+
 class TripStatus(Enum):
     BOOKED = "booked"
     STARTED = "started"
@@ -202,7 +247,12 @@ It looks long, but every method does the same two things: **check** if the move 
 
 ![RideService is associated with PricingStrategy, which is realized by NormalPricing and SurgePricing](images/04-pricing.png)
 
+**File: [`pricing.py`](pricing.py)**
+
 ```python
+from abc import ABC, abstractmethod
+
+
 class PricingStrategy(ABC):
     @abstractmethod
     def fare(self, distance: float) -> float:
@@ -234,7 +284,15 @@ Think of `RideService` as the front desk. It takes the booking and asks the righ
 
 ![RideService aggregates Drivers and is composed of Trips](images/05-service.png)
 
+**File: [`ride_service.py`](ride_service.py)**
+
 ```python
+from location import Location
+from people import Driver, Rider
+from pricing import PricingStrategy
+from trip import Trip
+
+
 class RideService:
     def __init__(self, pricing: PricingStrategy) -> None:
         self.pricing = pricing  # Association: saved, not owned
@@ -285,7 +343,17 @@ Start from `Trip` in the middle and read one line at a time:
 
 Asha books a ride. Ravi is 1 km away and Meena is 3 km away.
 
+**File: [`main.py`](main.py)**
+
 ```python
+from location import Location
+from payment import UpiPayment
+from people import Driver, Rider
+from pricing import NormalPricing
+from ride_service import RideService
+from vehicle import Vehicle
+
+
 def main() -> None:
     service = RideService(NormalPricing())
     ravi_car = Vehicle("MH12 AB 1234", "Swift")
@@ -317,7 +385,7 @@ Paid Rs 100.0 using UPI
 Receipt for trip 1: Rs 100.0
 ```
 
-Asha gets Ravi, who is the nearest free driver. To switch to surge fares, you change one line: `RideService(SurgePricing())`.
+Asha gets Ravi, who is the nearest free driver. To switch to surge fares, you change two lines in `main.py`: import `SurgePricing` instead of `NormalPricing`, and write `RideService(SurgePricing())`.
 
 ## Three things to say in an interview
 
@@ -327,8 +395,8 @@ Asha gets Ravi, who is the nearest free driver. To switch to surge fares, you ch
 
 ## Practice time
 
-1. Add a `CardPayment` class. Did you have to change `Trip`? You should not.
-2. Add a `NightPricing` class.
+1. Add a `CardPayment` class in `payment.py`. Did you have to change `Trip`? You should not.
+2. Add a `NightPricing` class in `pricing.py`.
 3. Which arrow fits: a driver has a licence record, which the app deletes along with the driver?
 
 **Answer for 3:** composition, because the record belongs to one driver and goes away with them.
