@@ -19,11 +19,18 @@ class LinkedListTests(unittest.TestCase):
     def test_newest_is_first(self):
         self.assertEqual(self.items.keys(), ["C", "B", "A"])
 
-    def test_any_node_can_move_to_first(self):
-        for node, expected in ((self.a, "ACB"), (self.c, "CAB"), (self.c, "CAB")):
-            with self.subTest(key=node.key):
-                self.items.move_to_first(node)
+    def test_any_node_can_be_removed(self):
+        for name, expected in (("a", "CB"), ("b", "CA"), ("c", "BA")):
+            with self.subTest(removed=name):
+                self.setUp()
+                self.items.remove(getattr(self, name))
                 self.assertEqual(self.items.keys(), list(expected))
+
+    def test_links_also_work_backwards(self):
+        self.items.remove(self.b)
+        self.assertEqual(self.items.remove_last().key, "A")
+        self.assertEqual(self.items.remove_last().key, "C")
+        self.assertEqual(self.items.keys(), [])
 
     def test_removing_the_last_node(self):
         self.assertIs(self.items.remove_last(), self.a)
@@ -32,11 +39,6 @@ class LinkedListTests(unittest.TestCase):
     def test_empty_list_has_no_last_node(self):
         with self.assertRaises(ValueError):
             LinkedList().remove_last()
-
-    def test_node_cannot_be_removed_twice(self):
-        self.items.remove(self.b)
-        with self.assertRaises(ValueError):
-            self.items.remove(self.b)
 
 
 class CacheRules:

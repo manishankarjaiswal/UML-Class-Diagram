@@ -15,16 +15,13 @@ class LRUCache(Cache):  # Realization
         node = self.nodes.get(key)
         if node is None:
             return None
-        self.order.move_to_first(node)
+        self.put(key, node.value)  # Save it again, so it becomes the newest
         return node.value
 
     def put(self, key: str, value: str) -> None:
-        node = self.nodes.get(key)
-        if node is not None:
-            node.value = value
-            self.order.move_to_first(node)
-            return
-        if len(self.nodes) == self.capacity:
+        if key in self.nodes:
+            self.order.remove(self.nodes[key])
+        elif len(self.nodes) == self.capacity:
             oldest = self.order.remove_last()
             del self.nodes[oldest.key]
         self.nodes[key] = self.order.add_first(key, value)

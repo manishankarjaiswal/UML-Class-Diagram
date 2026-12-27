@@ -5,25 +5,17 @@ class LinkedList:
     def __init__(self) -> None:
         self.head = Node("", "")  # Composition: two empty nodes mark the ends
         self.tail = Node("", "")
-        self.head.next = self.tail
-        self.tail.prev = self.head
+        self._join(self.head, self.tail)
 
     def add_first(self, key: str, value: str) -> Node:
         node = Node(key, value)  # Composition: created inside
-        self._link_first(node)
+        old_first = self.head.next
+        self._join(self.head, node)
+        self._join(node, old_first)
         return node
 
     def remove(self, node: Node) -> None:
-        if node.prev is None or node.next is None:
-            raise ValueError("This node is not in the list")
-        node.prev.next = node.next
-        node.next.prev = node.prev
-        node.prev = None
-        node.next = None
-
-    def move_to_first(self, node: Node) -> None:
-        self.remove(node)
-        self._link_first(node)
+        self._join(node.prev, node.next)
 
     def remove_last(self) -> Node:
         last = self.tail.prev
@@ -40,9 +32,6 @@ class LinkedList:
             node = node.next
         return keys
 
-    def _link_first(self, node: Node) -> None:
-        old_first = self.head.next
-        node.prev = self.head
-        node.next = old_first
-        self.head.next = node
-        old_first.prev = node
+    def _join(self, left: Node, right: Node) -> None:
+        left.next = right
+        right.prev = left

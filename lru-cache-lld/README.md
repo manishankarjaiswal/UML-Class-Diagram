@@ -94,6 +94,30 @@ class Node:
 
 A node is like a person standing in a queue. It knows only who is just before it and who is just after it.
 
+### One small idea: hold hands
+
+A linked list is a queue of people holding hands. Everything we do needs only one small action: **make two nodes hold hands**. We call it `_join`:
+
+```python
+def _join(self, left: Node, right: Node) -> None:
+    left.next = right
+    right.prev = left
+```
+
+The left node now knows who is after it, and the right node knows who is before it. That is all! The `_` at the start of the name means "only for use inside this class".
+
+**To take a node out, join once.** Its two neighbours hold hands with each other:
+
+![Removing C from the list: A and B now point to each other](images/03-remove.png)
+
+**To add a node at the front, join twice.** First `head` with the new node, then the new node with the old first node:
+
+![Adding D at the front: join head and D, then join D and A](images/09-add-first.png)
+
+**To move a node to the front?** Nothing new to learn. Take it out, then add it again at the front, like a person who leaves a queue and joins it again at the front.
+
+Now the full class is easy to read:
+
 **File: [`linked_list.py`](linked_list.py)**
 
 ```python
@@ -104,25 +128,17 @@ class LinkedList:
     def __init__(self) -> None:
         self.head = Node("", "")  # Composition: two empty nodes mark the ends
         self.tail = Node("", "")
-        self.head.next = self.tail
-        self.tail.prev = self.head
+        self._join(self.head, self.tail)
 
     def add_first(self, key: str, value: str) -> Node:
         node = Node(key, value)  # Composition: created inside
-        self._link_first(node)
+        old_first = self.head.next
+        self._join(self.head, node)
+        self._join(node, old_first)
         return node
 
     def remove(self, node: Node) -> None:
-        if node.prev is None or node.next is None:
-            raise ValueError("This node is not in the list")
-        node.prev.next = node.next
-        node.next.prev = node.prev
-        node.prev = None
-        node.next = None
-
-    def move_to_first(self, node: Node) -> None:
-        self.remove(node)
-        self._link_first(node)
+        self._join(node.prev, node.next)
 
     def remove_last(self) -> Node:
         last = self.tail.prev
@@ -139,21 +155,37 @@ class LinkedList:
             node = node.next
         return keys
 
-    def _link_first(self, node: Node) -> None:
-        old_first = self.head.next
-        node.prev = self.head
-        node.next = old_first
-        self.head.next = node
-        old_first.prev = node
+    def _join(self, left: Node, right: Node) -> None:
+        left.next = right
+        right.prev = left
 ```
 
-It looks long, but there are only two real moves. The other methods that change the order use them.
+| Method | In simple words |
+|---|---|
+| `add_first()` | Make a new node and join it at the front |
+| `remove()` | Join its two neighbours, so the node is out |
+| `remove_last()` | Remove the node just before `tail` |
+| `keys()` | Walk from `head` to `tail` and note each key |
 
-**Move 1: `remove()`** takes a node out. Its two neighbours now hold hands with each other:
+### Play with the list alone
 
-![Removing C from the list: A and B now point to each other](images/03-remove.png)
+Before we use it in the cache, try it by itself. Open `python3` in this folder and type:
 
-**Move 2: `_link_first()`** puts a node right after `head`. The `_` at the start of the name means "only for use inside this class".
+```python
+from linked_list import LinkedList
+
+queue = LinkedList()
+a = queue.add_first("A", "Apple")
+b = queue.add_first("B", "Ball")
+c = queue.add_first("C", "Cat")
+print(queue.keys())  # ['C', 'B', 'A']
+
+queue.remove(b)
+print(queue.keys())  # ['C', 'A']
+
+queue.remove_last()
+print(queue.keys())  # ['C']
+```
 
 **Why the empty `head` and `tail` nodes?** Because of them, every real node always has a neighbour on both sides. Without them, we would need extra `if` checks for the first node, the last node and an empty list.
 
@@ -161,7 +193,7 @@ It looks long, but there are only two real moves. The other methods that change 
 
 - **LinkedList to Node is composition.** The list creates its own nodes, and they have no meaning outside this cache.
 - **Node to Node is association.** A node knows its neighbours, but does not own them. This arrow starts and ends at the same class, and that is allowed.
-- **Why `0..1`?** A node that has been taken out has no neighbours. A node in the list has one on each side. `head` and `tail` have only one neighbour each, because they are the ends.
+- **Why `0..1`?** Every real node in the list has one neighbour on each side. But `head` has nobody before it, and `tail` has nobody after it.
 
 ## Step 3: The promise
 
@@ -207,16 +239,13 @@ class LRUCache(Cache):  # Realization
         node = self.nodes.get(key)
         if node is None:
             return None
-        self.order.move_to_first(node)
+        self.put(key, node.value)  # Save it again, so it becomes the newest
         return node.value
 
     def put(self, key: str, value: str) -> None:
-        node = self.nodes.get(key)
-        if node is not None:
-            node.value = value
-            self.order.move_to_first(node)
-            return
-        if len(self.nodes) == self.capacity:
+        if key in self.nodes:
+            self.order.remove(self.nodes[key])
+        elif len(self.nodes) == self.capacity:
             oldest = self.order.remove_last()
             del self.nodes[oldest.key]
         self.nodes[key] = self.order.add_first(key, value)
@@ -227,8 +256,12 @@ class LRUCache(Cache):  # Realization
 
 Read the two main methods like a story:
 
-- **`get()`**: find the node. Not here? Give `None`. Here? Move it to the front and give its value.
-- **`put()`**: is the key already here? Change its value and move it to the front. Is it new? If the cache is full, remove the oldest item first. Then add the new one at the front.
+- **`get()`**: find the node. Not here? Give `None`. Here? Save it again with the same value, so it becomes the newest. Then give its value.
+- **`put()`**: is the key already here? Take its old node out. Is it new, and is the cache full? Remove the oldest item. Then, in every case, add the item at the front.
+
+So the cache uses only three methods to change the list: `remove()`, `remove_last()` and `add_first()`.
+
+**A small note:** moving an item this way makes a new node each time. Many books move the same node instead, which saves a little work. Both ways are O(1), and ours is easier to read.
 
 **Why does a node save its key too?** Look at `del self.nodes[oldest.key]`. The list tells us which node is the oldest, but we must also delete it from the dictionary. For that, we need its key.
 
@@ -372,7 +405,7 @@ Read the methods like a story:
 |---|---|
 | `Node` and `LinkedList` | Not needed |
 | `self.nodes` and `self.order` | Only `self.items` |
-| `order.move_to_first(node)` | `items.move_to_end(key)` |
+| `order.remove(node)` and `order.add_first(key, value)` | `items.move_to_end(key)` |
 | `order.remove_last()` and `del nodes[key]` | `items.popitem(last=False)` |
 
 The idea did not change. `OrderedDict` also keeps a dictionary and a linked list inside. It just hides them from us.
@@ -420,7 +453,7 @@ Run it again. The output is exactly the same. This is why the `Cache` promise is
 
 **Answer for 1:** find the node in the dictionary, call `self.order.remove(node)`, then delete the key from `self.nodes`. In `OrderedDictCache` there is only one place, so `del self.items[key]` is enough. In both, first decide what to do if the key is not there.
 
-**Answer for 3:** very little. Do not call `move_to_first()` in `get()` or when `put()` changes an old item. A better way is a new class, `FIFOCache`, that also keeps the `Cache` promise.
+**Answer for 3:** very little. In `get()`, do not save the item again. In `put()`, when the key is already here, only change `node.value` and leave the node in its place. A better way is a new class, `FIFOCache`, that also keeps the `Cache` promise.
 
 **Answer for 4:** association, because the page saves the cache but did not create it, and a cache is a helper, not a part of the page. It should point to `Cache`, not `LRUCache`, so that any cache will work.
 
