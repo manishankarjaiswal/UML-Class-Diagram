@@ -1,6 +1,6 @@
 # LRU Cache: Low-Level Design Made Simple
 
-*A small, fast memory that forgets the oldest things first, built in four easy steps, with pictures and Python code.*
+*A small, fast memory that forgets the oldest things first, built in four easy steps, and then again the short way with `OrderedDict`.*
 
 The [UML guide](../README.md) taught you the six arrows. This design is small, so it needs only **three** of them. That is normal: a good design uses only the arrows it needs. For every arrow, we ask the same question: **why this one?**
 
@@ -12,8 +12,9 @@ The [UML guide](../README.md) taught you the six arrows. This design is small, s
 | [`linked_list.py`](linked_list.py) | `LinkedList`, which remembers the order |
 | [`cache.py`](cache.py) | `Cache`, the promise every cache makes |
 | [`lru_cache.py`](lru_cache.py) | `LRUCache`, which connects everything |
+| [`ordered_dict_cache.py`](ordered_dict_cache.py) | `OrderedDictCache`, the same cache in a shorter way |
 | [`main.py`](main.py) | A small example you can run |
-| [`test_lru_cache.py`](test_lru_cache.py) | Small tests |
+| [`test_lru_cache.py`](test_lru_cache.py) | Small tests, with the same rules for both caches |
 
 A line like `from node import Node` means "bring `Node` from the file `node.py`".
 
@@ -301,14 +302,108 @@ Read B: None
 
 B is gone, because it was the oldest when D came in.
 
-## Python already has this
+## The short way: OrderedDict
 
-For real work, you do not need to write it yourself:
+We built the dictionary and the linked list by hand, so you can see how they work. Python already has a tool that does both jobs: **`OrderedDict`**.
 
-- `functools.lru_cache` remembers the results of a function.
-- `collections.OrderedDict` is a dictionary that can also move an item to one end quickly.
+An `OrderedDict` is a dictionary that also remembers the order of its items. Think of a row of books on a shelf. You can find any book by its name, and you can also move a book to the end of the row.
 
-In an interview, mention them, then build it by hand if you are asked to. The interviewer usually wants to see the dictionary and the linked list.
+We need only four things from it:
+
+| Code | What it does |
+|---|---|
+| `items[key]` | Finds the value by its key |
+| `items[key] = value` | Saves the value. A **new** key goes to the end |
+| `items.move_to_end(key)` | Moves the item to the end |
+| `items.popitem(last=False)` | Removes the **first** item |
+
+All four are fast: O(1).
+
+**Be careful, the direction changes.** In our linked list, the newest item was at the front. In an `OrderedDict`, new items go to the **end**. So the first item is the oldest, and the last item is the newest:
+
+![With an OrderedDict: reading A moves it to the end, popitem removes B, and D is added at the end](images/07-ordered-dict.png)
+
+**File: [`ordered_dict_cache.py`](ordered_dict_cache.py)**
+
+```python
+from collections import OrderedDict
+
+from cache import Cache
+
+
+class OrderedDictCache(Cache):  # Realization
+    def __init__(self, capacity: int) -> None:
+        if capacity < 1:
+            raise ValueError("Capacity must be at least 1")
+        self.capacity = capacity
+        self.items: OrderedDict[str, str] = OrderedDict()  # Oldest first, newest last
+
+    def get(self, key: str) -> str | None:
+        if key not in self.items:
+            return None
+        self.items.move_to_end(key)
+        return self.items[key]
+
+    def put(self, key: str, value: str) -> None:
+        if key not in self.items and len(self.items) == self.capacity:
+            self.items.popitem(last=False)
+        self.items[key] = value
+        self.items.move_to_end(key)
+
+    def keys(self) -> list[str]:
+        return list(reversed(self.items))
+```
+
+Read the methods like a story:
+
+- **`get()`**: not here? Give `None`. Here? Move it to the end, because it is now the newest, and give its value.
+- **`put()`**: is the key new, and is the cache full? Remove the first item, which is the oldest. Then save the value and move it to the end.
+- **`keys()`**: turn the order around, so it shows the newest first, just like `LRUCache`.
+
+**Three easy mistakes:**
+
+1. **Writing `popitem()` without `last=False`.** That removes the last item, which is the **newest** one.
+2. **Forgetting `move_to_end()` in `put()`.** When you change the value of an old key, `OrderedDict` keeps it in its old place. We must move it ourselves.
+3. **Removing an item when the key is already here.** Changing a value needs no extra place, so nothing should be removed. That is why `put()` checks `key not in self.items` first.
+
+### What replaced what?
+
+| By hand | With `OrderedDict` |
+|---|---|
+| `Node` and `LinkedList` | Not needed |
+| `self.nodes` and `self.order` | Only `self.items` |
+| `order.move_to_first(node)` | `items.move_to_end(key)` |
+| `order.remove_last()` and `del nodes[key]` | `items.popitem(last=False)` |
+
+The idea did not change. `OrderedDict` also keeps a dictionary and a linked list inside. It just hides them from us.
+
+### The class diagram
+
+![LRUCache and OrderedDictCache both realize the Cache interface](images/08-two-caches.png)
+
+**Why these arrows?**
+
+- **OrderedDictCache to Cache is realization.** It keeps the same promise as `LRUCache`: `get()` and `put()`.
+- **Why no arrow to `OrderedDict`?** It is a ready-made Python tool, like `dict` or `str`. We write it as an attribute inside the box.
+- **Why not inherit from `OrderedDict`?** Then other code could write `cache["X"] = "Box"` and skip our `put()`. The cache could grow past its capacity. Keeping the `OrderedDict` inside our class is safer.
+
+### Try it
+
+In [`main.py`](main.py), change only the first line:
+
+```python
+from ordered_dict_cache import OrderedDictCache as LRUCache
+```
+
+Run it again. The output is exactly the same. This is why the `Cache` promise is useful: we changed how the cache works inside, and the rest of the code did not notice.
+
+### Which one should you use?
+
+- **In real work:** `OrderedDict`. It is shorter, and there are fewer places to make a mistake.
+- **To remember the results of a function:** `functools.lru_cache`, which is even shorter.
+- **In an interview:** ask if you may use `OrderedDict`. Many interviewers want to see the dictionary and the linked list built by hand, so be ready for both.
+
+**Can a normal `dict` do it?** Almost. A normal `dict` also remembers the order in which keys were added, but it has no `move_to_end()`. You would have to remove the item and add it again. `OrderedDict` is made for moving items often.
 
 ## Three things to say in an interview
 
@@ -323,7 +418,7 @@ In an interview, mention them, then build it by hand if you are asked to. The in
 3. Change the rule to **FIFO**: remove the item that was **added** first, even if it was used recently. What would you change?
 4. Which arrow fits: a `ShopPage` is given a cache from outside, saves it in `self.cache`, and uses it for every request?
 
-**Answer for 1:** find the node in the dictionary, call `self.order.remove(node)`, then delete the key from `self.nodes`.
+**Answer for 1:** find the node in the dictionary, call `self.order.remove(node)`, then delete the key from `self.nodes`. In `OrderedDictCache` there is only one place, so `del self.items[key]` is enough. In both, first decide what to do if the key is not there.
 
 **Answer for 3:** very little. Do not call `move_to_first()` in `get()` or when `put()` changes an old item. A better way is a new class, `FIFOCache`, that also keeps the `Cache` promise.
 

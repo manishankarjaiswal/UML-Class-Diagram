@@ -3,12 +3,12 @@
 import io
 import random
 import unittest
-from collections import OrderedDict
 from contextlib import redirect_stdout
 
 from linked_list import LinkedList
 from lru_cache import LRUCache
 from main import main
+from ordered_dict_cache import OrderedDictCache
 
 
 class LinkedListTests(unittest.TestCase):
@@ -39,9 +39,11 @@ class LinkedListTests(unittest.TestCase):
             self.items.remove(self.b)
 
 
-class LRUCacheTests(unittest.TestCase):
+class CacheRules:
+    """The same rules for both caches. Each class below says which cache to test."""
+
     def setUp(self):
-        self.cache = LRUCache(2)
+        self.cache = self.make_cache(2)
         self.cache.put("A", "Apple")
         self.cache.put("B", "Ball")
 
@@ -64,7 +66,7 @@ class LRUCacheTests(unittest.TestCase):
         self.assertEqual(self.cache.get("A"), "Ant")
 
     def test_cache_with_one_place(self):
-        cache = LRUCache(1)
+        cache = self.make_cache(1)
         cache.put("A", "Apple")
         cache.put("B", "Ball")
         self.assertEqual(cache.keys(), ["B"])
@@ -72,24 +74,35 @@ class LRUCacheTests(unittest.TestCase):
     def test_capacity_must_be_at_least_one(self):
         for capacity in (0, -1):
             with self.subTest(capacity=capacity), self.assertRaises(ValueError):
-                LRUCache(capacity)
+                self.make_cache(capacity)
 
     def test_matches_a_simple_model_after_many_random_steps(self):
         picker = random.Random(1)
-        cache, model = LRUCache(3), OrderedDict()
+        cache, model = self.make_cache(3), []  # The model is a slow, simple list
         for step in range(2000):
             key = picker.choice("ABCDEF")
+            old_value = dict(model).get(key)
             if picker.random() < 0.5:
-                self.assertEqual(cache.get(key), model.get(key))
+                self.assertEqual(cache.get(key), old_value)
+                new_value = old_value
             else:
-                cache.put(key, str(step))
-                model[key] = str(step)
-            if key in model:
-                model.move_to_end(key)
-            if len(model) > 3:
-                model.popitem(last=False)
-            self.assertEqual(cache.keys(), list(reversed(model)))
+                new_value = str(step)
+                cache.put(key, new_value)
+            if new_value is not None:
+                others = [item for item in model if item[0] != key]
+                model = [(key, new_value), *others][:3]
+            self.assertEqual(cache.keys(), [key for key, _ in model])
 
+
+class LRUCacheTests(CacheRules, unittest.TestCase):
+    make_cache = LRUCache
+
+
+class OrderedDictCacheTests(CacheRules, unittest.TestCase):
+    make_cache = OrderedDictCache
+
+
+class DemoTests(unittest.TestCase):
     def test_demo_runs(self):
         output = io.StringIO()
         with redirect_stdout(output):
